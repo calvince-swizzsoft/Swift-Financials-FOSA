@@ -30,7 +30,9 @@ namespace WebApplication1.ApiErrors
             object value;
             if (request != null && request.Properties.TryGetValue(RequestPropertyName, out value))
                 return value as string ?? Guid.NewGuid().ToString("N");
-            return Guid.NewGuid().ToString("N");
+            var correlationId = ReadIncomingCorrelationId(request) ?? Guid.NewGuid().ToString("N");
+            if (request != null) request.Properties[RequestPropertyName] = correlationId;
+            return correlationId;
         }
 
         public static void AddResponseHeader(HttpResponseMessage response, string correlationId)
@@ -43,7 +45,7 @@ namespace WebApplication1.ApiErrors
         private static string ReadIncomingCorrelationId(HttpRequestMessage request)
         {
             System.Collections.Generic.IEnumerable<string> values;
-            if (!request.Headers.TryGetValues(HeaderName, out values)) return null;
+            if (request == null || !request.Headers.TryGetValues(HeaderName, out values)) return null;
             var value = values.FirstOrDefault();
             return !string.IsNullOrWhiteSpace(value) && ValidCorrelationId.IsMatch(value) ? value : null;
         }

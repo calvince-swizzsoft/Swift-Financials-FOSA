@@ -1,4 +1,4 @@
-﻿using Application.MainBoundedContext.DTO;
+using Application.MainBoundedContext.DTO;
 using Application.MainBoundedContext.DTO.HumanResourcesModule;
 using Infrastructure.Crosscutting.Framework.Utils;
 using System;
@@ -8,6 +8,20 @@ namespace Application.MainBoundedContext.HumanResourcesModule.Services
 {
     public interface ILeaveApplicationAppService
     {
+        // Employee self-service. No caller-supplied employee identity or administrative role is used.
+        List<LeaveTypeDTO> FindOwnLeaveTypes(ServiceHeader header);
+        PageCollectionInfo<LeaveApplicationDTO> FindOwnLeaveApplications(int pageIndex, int pageSize, ServiceHeader header);
+        LeaveApplicationDTO FindOwnLeaveApplication(Guid id, ServiceHeader header);
+        EmployeeLeaveStatisticsDTO GetOwnLeaveStatistics(Guid leaveTypeId, DateTime asAt, int pageIndex, ServiceHeader header);
+        LeavePreviewDTO PreviewOwnLeave(Guid leaveTypeId, DateTime start, DateTime end, Guid? excludedId, ServiceHeader header);
+        LeaveApplicationDTO AddOwnLeaveApplication(LeaveApplicationDTO request, ServiceHeader header);
+        bool UpdateOwnLeaveApplication(LeaveApplicationDTO request, ServiceHeader header);
+        bool WithdrawOwnLeaveApplication(Guid id, ServiceHeader header);
+        void MarkOwnLeaveNotificationQueued(Guid id, ServiceHeader header);
+        // HR-wide processing retains the existing ERP approval/recall permissions.
+        PageCollectionInfo<LeaveApplicationDTO> FindPortalProcessingApplications(int status, int pageIndex, int pageSize, ServiceHeader header);
+        LeaveApplicationDTO FindPortalProcessingApplication(Guid id, ServiceHeader header);
+
         LeaveApplicationDTO AddNewLeaveApplication(LeaveApplicationDTO leaveApplicationDTO, ServiceHeader serviceHeader);
 
         bool UpdateLeaveApplication(LeaveApplicationDTO leaveApplicationDTO, ServiceHeader serviceHeader);

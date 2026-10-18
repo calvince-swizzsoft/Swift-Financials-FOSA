@@ -15,7 +15,20 @@ namespace WebApplication1.ApiErrors
         protected override async Task<HttpResponseMessage> SendAsync(
             HttpRequestMessage request, CancellationToken cancellationToken)
         {
-            var response = await base.SendAsync(request, cancellationToken);
+            HttpResponseMessage response;
+            try
+            {
+                response = await base.SendAsync(request, cancellationToken);
+            }
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch (Exception exception)
+            {
+                ApiExceptionLogger.LogFailure(request, exception);
+                response = ApiExceptionHandler.CreateResponse(request, exception);
+            }
             if (HasStandardError(response) || HasBackendMessage(response) || IsExternalVersionedContract(request) ||
                 (int)response.StatusCode < 400) return AddCorsHeaders(request, response);
 
@@ -74,7 +87,7 @@ namespace WebApplication1.ApiErrors
         {
             var objectContent = response != null ? response.Content as ObjectContent : null;
             var value = objectContent != null ? objectContent.Value : null;
-            if (value == null) return false;
+            if (value == null || value is System.Web.Http.HttpError) return false;
 
             var messageProperty = value.GetType().GetProperty(
                 "Message",

@@ -1,4 +1,4 @@
-﻿using Application.MainBoundedContext.DTO;
+using Application.MainBoundedContext.DTO;
 using Application.MainBoundedContext.DTO.HumanResourcesModule;
 using Application.MainBoundedContext.Services;
 using Application.MainBoundedContext.AdministrationModule.Services;
@@ -16,7 +16,7 @@ using System.Linq;
 
 namespace Application.MainBoundedContext.HumanResourcesModule.Services
 {
-    public class LeaveApplicationAppService : ILeaveApplicationAppService
+    public partial class LeaveApplicationAppService : ILeaveApplicationAppService
     {
         private readonly IDbContextScopeFactory _dbContextScopeFactory;
         private readonly IRepository<LeaveApplication> _leaveApplicationRepository;
@@ -71,13 +71,18 @@ namespace Application.MainBoundedContext.HumanResourcesModule.Services
         public LeaveApplicationDTO AddNewLeaveApplication(LeaveApplicationDTO leaveApplicationDTO, ServiceHeader serviceHeader)
         {
             EnsurePermission(LeaveApplicationModuleCode, serviceHeader);
-            if (leaveApplicationDTO == null) throw new InvalidOperationException("Leave application details are required.");
+            return AddLeaveApplicationCore(leaveApplicationDTO, serviceHeader);
+        }
+
+        private LeaveApplicationDTO AddLeaveApplicationCore(LeaveApplicationDTO leaveApplicationDTO, ServiceHeader serviceHeader)
+        {
+            if (leaveApplicationDTO == null) throw new LeaveValidationException("Leave application details are required.");
             using (var dbContextScope = _dbContextScopeFactory.CreateWithTransaction(System.Data.IsolationLevel.Serializable))
             {
                 LockEmployee(leaveApplicationDTO.EmployeeId, serviceHeader);
                 var leaveType = ValidateAndApplyRequest(leaveApplicationDTO, null, serviceHeader);
-                var preview = PreviewLeave(leaveApplicationDTO.EmployeeId, leaveApplicationDTO.LeaveTypeId, leaveApplicationDTO.DurationStartDate, leaveApplicationDTO.DurationEndDate, null, serviceHeader);
-                if (!preview.CanSubmit) throw new InvalidOperationException(preview.Error);
+                var preview = PreviewLeaveCore(leaveApplicationDTO.EmployeeId, leaveApplicationDTO.LeaveTypeId, leaveApplicationDTO.DurationStartDate, leaveApplicationDTO.DurationEndDate, null, serviceHeader);
+                if (!preview.CanSubmit) throw new LeaveValidationException(preview.Error);
                 leaveApplicationDTO.Balance = preview.Cycles.Min(x => x.Remaining);
                 var duration = new Duration(leaveApplicationDTO.DurationStartDate, leaveApplicationDTO.DurationEndDate);
 
@@ -98,19 +103,25 @@ namespace Application.MainBoundedContext.HumanResourcesModule.Services
         public bool UpdateLeaveApplication(LeaveApplicationDTO leaveApplicationDTO, ServiceHeader serviceHeader)
         {
             EnsurePermission(LeaveApplicationModuleCode, serviceHeader);
+            return UpdateLeaveApplicationCore(leaveApplicationDTO, serviceHeader, false);
+        }
+
+        private bool UpdateLeaveApplicationCore(LeaveApplicationDTO leaveApplicationDTO, ServiceHeader serviceHeader, bool ownOnly)
+        {
             using (var dbContextScope = _dbContextScopeFactory.CreateWithTransaction(System.Data.IsolationLevel.Serializable))
             {
                 var persisted = _leaveApplicationRepository.Get(leaveApplicationDTO.Id, serviceHeader);
 
                 if (persisted != null)
                 {
+                    if (ownOnly && persisted.EmployeeId != serviceHeader.ApplicationUserEmployeeId) return false;
                     LockEmployee(persisted.EmployeeId, serviceHeader);
                     if (persisted.Status != (byte)LeaveApplicationStatus.Pending)
-                        throw new InvalidOperationException("Only a pending leave application can be edited.");
+                        throw new LeaveValidationException("Only a pending leave application can be edited.");
                     leaveApplicationDTO.EmployeeId = persisted.EmployeeId;
                     var leaveType = ValidateAndApplyRequest(leaveApplicationDTO, persisted.Id, serviceHeader);
-                    var preview = PreviewLeave(persisted.EmployeeId, leaveApplicationDTO.LeaveTypeId, leaveApplicationDTO.DurationStartDate, leaveApplicationDTO.DurationEndDate, persisted.Id, serviceHeader);
-                    if (!preview.CanSubmit) throw new InvalidOperationException(preview.Error);
+                    var preview = PreviewLeaveCore(persisted.EmployeeId, leaveApplicationDTO.LeaveTypeId, leaveApplicationDTO.DurationStartDate, leaveApplicationDTO.DurationEndDate, persisted.Id, serviceHeader);
+                    if (!preview.CanSubmit) throw new LeaveValidationException(preview.Error);
                     leaveApplicationDTO.Balance = preview.Cycles.Min(x => x.Remaining);
                     var duration = new Duration(leaveApplicationDTO.DurationStartDate, leaveApplicationDTO.DurationEndDate);
 
@@ -140,18 +151,18 @@ namespace Application.MainBoundedContext.HumanResourcesModule.Services
                 if (persisted == null) return false;
                 LockEmployee(persisted.EmployeeId, serviceHeader);
                 if (persisted.Status != (byte)LeaveApplicationStatus.Pending)
-                    throw new InvalidOperationException("Only a pending leave application can be approved or rejected.");
+                    throw new LeaveValidationException("Only a pending leave application can be approved or rejected.");
                 if (leaveApplicationDTO.Status != (byte)LeaveApplicationStatus.Approved && leaveApplicationDTO.Status != (byte)LeaveApplicationStatus.Rejected)
-                    throw new InvalidOperationException("The authorization decision must be Approved or Rejected.");
+                    throw new LeaveValidationException("The authorization decision must be Approved or Rejected.");
 
                 if (string.Equals(persisted.CreatedBy, serviceHeader.ApplicationUserName, StringComparison.OrdinalIgnoreCase) || serviceHeader.ApplicationUserEmployeeId == persisted.EmployeeId)
-                    throw new InvalidOperationException("Another authorized user must decide this leave application.");
+                    throw new LeaveValidationException("Another authorized user must decide this leave application.");
                 if (leaveApplicationDTO.Status == (byte)LeaveApplicationStatus.Approved)
                 {
                     var request = new LeaveApplicationDTO { EmployeeId = persisted.EmployeeId, LeaveTypeId = persisted.LeaveTypeId ?? Guid.Empty, DurationStartDate = persisted.Duration.StartDate, DurationEndDate = persisted.Duration.EndDate, Reason = persisted.Reason };
                     ValidateAndApplyRequest(request, persisted.Id, serviceHeader, true);
-                    var preview = PreviewLeave(request.EmployeeId, request.LeaveTypeId, request.DurationStartDate, request.DurationEndDate, persisted.Id, serviceHeader);
-                    if (!preview.CanSubmit) throw new InvalidOperationException(preview.Error);
+                    var preview = PreviewLeaveCore(request.EmployeeId, request.LeaveTypeId, request.DurationStartDate, request.DurationEndDate, persisted.Id, serviceHeader);
+                    if (!preview.CanSubmit) throw new LeaveValidationException(preview.Error);
                     persisted.Balance = preview.Cycles.Min(x => x.Remaining);
                 }
                 persisted.NotificationPending = true;
@@ -181,12 +192,12 @@ namespace Application.MainBoundedContext.HumanResourcesModule.Services
                 if (persisted == null) return false;
                 LockEmployee(persisted.EmployeeId, serviceHeader);
                 if (persisted.Status != (byte)LeaveApplicationStatus.Approved)
-                    throw new InvalidOperationException("Only an approved leave application can be recalled.");
+                    throw new LeaveValidationException("Only an approved leave application can be recalled.");
 
-                if (!leaveApplicationDTO.EffectiveReturnDate.HasValue) throw new InvalidOperationException("Select the effective return-to-work date.");
+                if (!leaveApplicationDTO.EffectiveReturnDate.HasValue) throw new LeaveValidationException("Select the effective return-to-work date.");
                 var returnDate = leaveApplicationDTO.EffectiveReturnDate.Value.Date;
                 if (returnDate < DateTime.Today || returnDate < persisted.Duration.StartDate.Date || returnDate > persisted.Duration.EndDate.Date)
-                    throw new InvalidOperationException("The return date must be today or later and within the approved leave dates. Completed leave requires an HR correction, not recall.");
+                    throw new LeaveValidationException("The return date must be today or later and within the approved leave dates. Completed leave requires an HR correction, not recall.");
                 persisted.EffectiveReturnDate = returnDate;
                 persisted.Status = (byte)LeaveApplicationStatus.Recalled;
                 persisted.RecallRemarks = leaveApplicationDTO.RecallRemarks;
@@ -302,30 +313,30 @@ namespace Application.MainBoundedContext.HumanResourcesModule.Services
 
         private LeaveTypeDTO ValidateAndApplyRequest(LeaveApplicationDTO request, Guid? existingId, ServiceHeader serviceHeader, bool approving = false)
         {
-            if (request == null) throw new InvalidOperationException("Leave application details are required.");
-            if (request.EmployeeId == Guid.Empty) throw new InvalidOperationException("An employee is required.");
-            if (request.LeaveTypeId == Guid.Empty) throw new InvalidOperationException("A leave type is required.");
-            if (string.IsNullOrWhiteSpace(request.Reason)) throw new InvalidOperationException("A reason for leave is required.");
-            if (!approving && request.DurationStartDate.Date < DateTime.Today) throw new InvalidOperationException("The leave start date cannot be in the past.");
-            if (request.DurationEndDate.Date < request.DurationStartDate.Date) throw new InvalidOperationException("The leave end date cannot be earlier than the start date.");
+            if (request == null) throw new LeaveValidationException("Leave application details are required.");
+            if (request.EmployeeId == Guid.Empty) throw new LeaveValidationException("An employee is required.");
+            if (request.LeaveTypeId == Guid.Empty) throw new LeaveValidationException("A leave type is required.");
+            if (string.IsNullOrWhiteSpace(request.Reason)) throw new LeaveValidationException("A reason for leave is required.");
+            if (!approving && request.DurationStartDate.Date < DateTime.Today) throw new LeaveValidationException("The leave start date cannot be in the past.");
+            if (request.DurationEndDate.Date < request.DurationStartDate.Date) throw new LeaveValidationException("The leave end date cannot be earlier than the start date.");
 
             var employee = _employeeAppService.FindEmployee(request.EmployeeId, serviceHeader);
-            if (employee == null) throw new InvalidOperationException("The selected employee could not be found.");
-            if (employee.EmploymentStartDate.HasValue && request.DurationStartDate.Date < employee.EmploymentStartDate.Value.Date) throw new InvalidOperationException("Leave cannot begin before employment starts.");
-            if (employee.IsLocked) throw new InvalidOperationException("The selected employee is locked and cannot apply for leave.");
+            if (employee == null) throw new LeaveValidationException("The selected employee could not be found.");
+            if (employee.EmploymentStartDate.HasValue && request.DurationStartDate.Date < employee.EmploymentStartDate.Value.Date) throw new LeaveValidationException("Leave cannot begin before employment starts.");
+            if (employee.IsLocked) throw new LeaveValidationException("The selected employee is locked and cannot apply for leave.");
             var leaveType = _leaveTypeAppService.FindLeaveType(request.LeaveTypeId, serviceHeader);
-            if (leaveType == null) throw new InvalidOperationException("The selected leave type could not be found.");
-            if (leaveType.IsLocked) throw new InvalidOperationException("The selected leave type is locked and cannot be used.");
+            if (leaveType == null) throw new LeaveValidationException("The selected leave type could not be found.");
+            if (leaveType.IsLocked) throw new LeaveValidationException("The selected leave type is locked and cannot be used.");
             if (leaveType.UnitType != (byte)LeaveUnitTypes.Weekly && leaveType.UnitType != (byte)LeaveUnitTypes.Monthly && leaveType.UnitType != (byte)LeaveUnitTypes.Yearly)
-                throw new InvalidOperationException("The selected leave type has an invalid entitlement cycle.");
-            if (leaveType.Entitlement <= 0) throw new InvalidOperationException("The selected leave type must have a positive entitlement.");
+                throw new LeaveValidationException("The selected leave type has an invalid entitlement cycle.");
+            if (leaveType.Entitlement <= 0) throw new LeaveValidationException("The selected leave type must have a positive entitlement.");
             if (leaveType.TargetGender != (byte)LeaveTypeTargetGender.Unknown && leaveType.TargetGender != employee.CustomerIndividualGender)
-                throw new InvalidOperationException("The selected leave type is not available for this employee's gender.");
+                throw new LeaveValidationException("The selected leave type is not available for this employee's gender.");
 
             var overlaps = _leaveApplicationRepository.AllMatching(
                 LeaveApplicationSpecifications.OverlappingActiveLeaveApplications(request.EmployeeId, request.DurationStartDate.Date, request.DurationEndDate.Date), serviceHeader);
             if (overlaps != null && overlaps.Any(x => !existingId.HasValue || x.Id != existingId.Value))
-                throw new InvalidOperationException("The employee already has a pending or approved leave application overlapping these dates.");
+                throw new LeaveValidationException("The employee already has a pending or approved leave application overlapping these dates.");
 
             ApplyLeaveType(request, leaveType);
             return leaveType;
@@ -346,7 +357,7 @@ namespace Application.MainBoundedContext.HumanResourcesModule.Services
             var result = _leaveApplicationRepository.DatabaseSqlQuery<int>(
                 "DECLARE @result int; EXEC @result = sys.sp_getapplock @Resource=@resource, @LockMode='Exclusive', @LockOwner='Transaction', @LockTimeout=10000; SELECT @result;",
                 header, new System.Data.SqlClient.SqlParameter("@resource", "employee-leave:" + employeeId.ToString("D"))).Single();
-            if (result < 0) throw new InvalidOperationException("Another leave operation is in progress for this employee. Please retry.");
+            if (result < 0) throw new LeaveValidationException("Another leave operation is in progress for this employee. Please retry.");
         }
 
         private List<DateTime> GetChargeDates(DateTime start, DateTime end, LeaveTypeDTO policy, ServiceHeader header)
@@ -360,7 +371,7 @@ namespace Application.MainBoundedContext.HumanResourcesModule.Services
             if (application.Status != (byte)LeaveApplicationStatus.Pending && application.Status != (byte)LeaveApplicationStatus.Approved && application.Status != (byte)LeaveApplicationStatus.Recalled)
                 return new List<DateTime>();
             if (application.Status == (byte)LeaveApplicationStatus.Recalled && !application.EffectiveReturnDate.HasValue) return new List<DateTime>(); // historical cancellations
-            if (application.ChargedDates == null) throw new InvalidOperationException("This employee has legacy leave awaiting charged-day migration. Ask an administrator to apply the leave schema update.");
+            if (application.ChargedDates == null) throw new LeaveValidationException("This employee has legacy leave awaiting charged-day migration. Ask an administrator to apply the leave schema update.");
             return LeaveCalendar.Decode(application.ChargedDates).Where(x => !application.EffectiveReturnDate.HasValue || x < application.EffectiveReturnDate.Value.Date).ToList();
         }
 
@@ -384,20 +395,25 @@ namespace Application.MainBoundedContext.HumanResourcesModule.Services
         {
             var employee = _employeeAppService.FindEmployee(employeeId, header);
             var policy = _leaveTypeAppService.FindLeaveType(leaveTypeId, header);
-            if (employee == null || policy == null) throw new InvalidOperationException("Select an existing employee and leave type.");
+            if (employee == null || policy == null) throw new LeaveValidationException("Select an existing employee and leave type.");
             return GetCycleBalance(employee, policy, targetDate.Date, excludedApplicationId, header).Available;
         }
 
         public EmployeeLeaveStatisticsDTO GetEmployeeLeaveStatistics(Guid employeeId, Guid leaveTypeId, DateTime asAt, int pageIndex, ServiceHeader header)
         {
             EnsureReadPermission(header);
+            return GetLeaveStatisticsCore(employeeId, leaveTypeId, asAt, pageIndex, header);
+        }
+
+        private EmployeeLeaveStatisticsDTO GetLeaveStatisticsCore(Guid employeeId, Guid leaveTypeId, DateTime asAt, int pageIndex, ServiceHeader header)
+        {
             if (asAt.Year < 1900 || asAt.Year > 9998 || pageIndex < 0 || pageIndex > 100000)
-                throw new InvalidOperationException("Select a valid balance date and history page.");
+                throw new LeaveValidationException("Select a valid balance date and history page.");
             using (_dbContextScopeFactory.CreateReadOnly())
             {
                 var employee = _employeeAppService.FindEmployee(employeeId, header);
                 var policy = _leaveTypeAppService.FindLeaveType(leaveTypeId, header);
-                if (employee == null || policy == null) throw new InvalidOperationException("Select an existing employee and leave type.");
+                if (employee == null || policy == null) throw new LeaveValidationException("Select an existing employee and leave type.");
                 var applications = _leaveApplicationRepository.AllMatching(LeaveApplicationSpecifications.LeaveApplicationsWithEmployeeIdAndLeaveTypeId(employeeId, leaveTypeId), header) ?? new List<LeaveApplication>();
                 var result = new EmployeeLeaveStatisticsDTO { AsAt = asAt.Date, Today = DateTime.Today, LeaveTypeDescription = policy.Description, IsAccrued = policy.IsAccrued };
                 try
@@ -426,6 +442,11 @@ namespace Application.MainBoundedContext.HumanResourcesModule.Services
         public LeavePreviewDTO PreviewLeave(Guid employeeId, Guid leaveTypeId, DateTime start, DateTime end, Guid? excludedId, ServiceHeader header)
         {
             EnsureReadPermission(header);
+            return PreviewLeaveCore(employeeId, leaveTypeId, start, end, excludedId, header);
+        }
+
+        private LeavePreviewDTO PreviewLeaveCore(Guid employeeId, Guid leaveTypeId, DateTime start, DateTime end, Guid? excludedId, ServiceHeader header)
+        {
             using (_dbContextScopeFactory.CreateReadOnly())
             {
                 var result = new LeavePreviewDTO();
@@ -437,11 +458,11 @@ namespace Application.MainBoundedContext.HumanResourcesModule.Services
                     if (excludedId.HasValue)
                     {
                         var existing = _leaveApplicationRepository.Get(excludedId.Value, header);
-                        if (existing == null || existing.EmployeeId != employeeId) throw new InvalidOperationException("The application does not belong to the selected employee.");
+                        if (existing == null || existing.EmployeeId != employeeId) throw new LeaveValidationException("The application does not belong to the selected employee.");
                         if (existing.LeaveTypeId == leaveTypeId && existing.Duration.StartDate.Date == start.Date && existing.Duration.EndDate.Date == end.Date && existing.ChargedDates != null)
                             dates = LeaveCalendar.Decode(existing.ChargedDates);
                     }
-                    if (!dates.Any()) throw new InvalidOperationException("The selected dates contain no chargeable leave days.");
+                    if (!dates.Any()) throw new LeaveValidationException("The selected dates contain no chargeable leave days.");
                     result.RequestedDays = dates.Count;
                     foreach (var group in dates.GroupBy(x => policy.IsAccrued ? start.Date : LeaveCalendar.CycleStart(x, policy.UnitType)))
                     {
@@ -461,14 +482,19 @@ namespace Application.MainBoundedContext.HumanResourcesModule.Services
         public bool WithdrawLeaveApplication(Guid id, ServiceHeader header)
         {
             EnsurePermission(LeaveApplicationModuleCode, header);
+            return WithdrawLeaveApplicationCore(id, header, false);
+        }
+
+        private bool WithdrawLeaveApplicationCore(Guid id, ServiceHeader header, bool ownOnly)
+        {
             using (var scope = _dbContextScopeFactory.CreateWithTransaction(System.Data.IsolationLevel.Serializable))
             {
                 var application = _leaveApplicationRepository.Get(id, header);
-                if (application == null) return false;
+                if (application == null || (ownOnly && application.EmployeeId != header.ApplicationUserEmployeeId)) return false;
                 LockEmployee(application.EmployeeId, header);
-                if (application.Status != (byte)LeaveApplicationStatus.Pending) throw new InvalidOperationException("Only pending leave can be withdrawn.");
+                if (application.Status != (byte)LeaveApplicationStatus.Pending) throw new LeaveValidationException("Only pending leave can be withdrawn.");
                 if (!string.Equals(application.CreatedBy, header.ApplicationUserName, StringComparison.OrdinalIgnoreCase) && header.ApplicationUserEmployeeId != application.EmployeeId)
-                    throw new InvalidOperationException("Only the employee or submitting user can withdraw this application.");
+                    throw new LeaveValidationException("Only the employee or submitting user can withdraw this application.");
                 application.Status = (byte)LeaveApplicationStatus.Withdrawn;
                 application.NotificationPending = false;
                 application.RecalledBy = header.ApplicationUserName;
@@ -507,21 +533,21 @@ namespace Application.MainBoundedContext.HumanResourcesModule.Services
 
         private void EnsureReadPermission(ServiceHeader header)
         {
-            if (header == null) throw new InvalidOperationException("Authenticated caller context is required.");
+            if (header == null) throw new LeaveValidationException("Authenticated caller context is required.");
             var roles = header.ApplicationUserRoles ?? new List<string>();
             if (!new[] { LeaveApplicationModuleCode, LeaveApprovalModuleCode, LeaveRecallModuleCode }.Any(code =>
                 (_navigationItemInRoleAppService.GetRolesForNavigationItemCode(code, header) ?? new string[0]).Any(granted => roles.Any(role => string.Equals(role, granted, StringComparison.OrdinalIgnoreCase)))))
-                throw new InvalidOperationException("Access denied for employee leave.");
+                throw new LeaveValidationException("Access denied for employee leave.");
         }
 
         private void EnsurePermission(int moduleCode, ServiceHeader serviceHeader)
         {
-            if (serviceHeader == null) throw new InvalidOperationException("Authenticated caller context is required.");
+            if (serviceHeader == null) throw new LeaveValidationException("Authenticated caller context is required.");
             var callerRoles = serviceHeader.ApplicationUserRoles ?? new List<string>();
             var grantedRoles = _navigationItemInRoleAppService.GetRolesForNavigationItemCode(moduleCode, serviceHeader) ?? new string[0];
             if (!callerRoles.Any(callerRole => grantedRoles.Any(grantedRole =>
                 string.Equals(callerRole, grantedRole, StringComparison.OrdinalIgnoreCase))))
-                throw new InvalidOperationException("Access denied: your role is not authorized for this leave operation.");
+                throw new LeaveValidationException("Access denied: your role is not authorized for this leave operation.");
         }
     }
 }

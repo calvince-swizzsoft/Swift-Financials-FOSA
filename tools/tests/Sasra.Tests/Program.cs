@@ -38,6 +38,7 @@ class Program
  {
   if(args.Length==2&&args[0]=="--install-standard-catalogue"){CatalogueInstall.Run(args[1]);return;}
   if(args.Length==3 && (args[0]=="--form9-migration-script" || args[0]=="--form9-migrate" || args[0]=="--form9-verify-reads")){Form9Database.Run(args[0],args[1],args[2]);return;}
+  if(args.Length == 1 && args[0] == "--hr-portal-tests") { LeaveWorkflowTests.Run(); HrPortalSecurityTests.Run(); return; }
   Form9Tests.Run();
   Form6Tests.Run();
   Form7Tests.Run();

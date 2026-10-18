@@ -309,6 +309,8 @@
     <Compile Include="Areas\HumanResource\Controllers\DepartmentsController.cs" />
     <Compile Include="Areas\HumanResource\Controllers\DesignationsController.cs" />
     <Compile Include="Areas\HumanResource\Controllers\EmployeeController.cs" />
+    <Compile Include="Areas\HRPortal\Controllers\PortalProfileController.cs" />
+    <Compile Include="Areas\HRPortal\Controllers\PortalLeaveController.cs" />
     <Compile Include="Areas\HumanResource\Controllers\EmployeeDocumentsController.cs" />
     <Compile Include="Areas\HumanResource\Controllers\EmployeeTypesController.cs" />
     <Compile Include="Areas\HumanResource\Controllers\HolidaysController.cs" />

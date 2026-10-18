@@ -259,3 +259,20 @@ The API has suitable error handling when:
 - known business conflicts are not returned as generic 500 errors;
 - financial commands have safe retry/idempotency rules; and
 - the frontend uses status and error code instead of parsing messages.
+
+
+## Local failure diagnostics
+
+Unhandled Web API exceptions are saved to `WebApplication1/App_Data/ApiErrors/api-errors-YYYYMMDD.log`
+(UTC date), independently of configured Serilog outputs. The application identity needs write
+access to this directory. File-write failures also go to diagnostic Trace output. Operators
+must restrict access and rotate/archive these server-side logs; they contain full exceptions
+and inner exceptions. Request bodies, query strings, and authorization headers are not recorded.
+Find the record using the response's `correlationId` / `X-Correlation-ID`.
+
+The normalization handler wraps JWT authentication and controller dispatch, catches unhandled
+pipeline failures, and returns the existing safe error contract with CORS headers. Request
+cancellation is propagated. This does not cover IIS or application startup failures before
+the Web API pipeline initializes; inspect IIS/Visual Studio diagnostics for those failures.
+Incorrect credentials remain a 401. A diagnostic improvement does not itself fix an unavailable
+AuthStore or another underlying login dependency.

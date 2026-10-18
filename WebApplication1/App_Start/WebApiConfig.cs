@@ -34,8 +34,9 @@ namespace WebApplication1
             config.Services.Replace(typeof(IExceptionHandler), new ApiExceptionHandler());
             config.Services.Add(typeof(IExceptionLogger), new ApiExceptionLogger());
             config.MessageHandlers.Add(new CorrelationIdHandler());
-            config.MessageHandlers.Add(new JwtAuthenticationHandler());
+            // Wrap authentication as well as controller dispatch in the error boundary.
             config.MessageHandlers.Add(new ApiErrorNormalizationHandler());
+            config.MessageHandlers.Add(new JwtAuthenticationHandler());
 
             // Web API routes
             config.MapHttpAttributeRoutes();

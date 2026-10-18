@@ -62,7 +62,7 @@ static class LeaveWorkflowTests
                     if(c.MethodName=="Get")
                     {
                         var found=applications.SingleOrDefault(x=>x.Id==(Guid)c.Args[0]);
-                        if(((MethodInfo)c.MethodBase).IsGenericMethod)return found==null?null:new LeaveApplicationDTO {Id=found.Id,Status=found.Status,NotificationPending=found.NotificationPending};
+                        if(((MethodInfo)c.MethodBase).IsGenericMethod)return found==null?null:new LeaveApplicationDTO {Id=found.Id,EmployeeId=found.EmployeeId,LeaveTypeId=found.LeaveTypeId.Value,Status=found.Status,NotificationPending=found.NotificationPending};
                         return found;
                     }
                     break;
@@ -137,6 +137,29 @@ static class LeaveWorkflowTests
         policy.IsAccrued=false;employee.EmploymentStartDate=new DateTime(2026,1,1);
         deny=true;Reject(()=>service.GetEmployeeLeaveStatistics(employee.Id,policy.Id,new DateTime(2027,6,1),0,header),"Statistics require leave permission");deny=false;
         Check(locks>0&&transactions>0&&commits>0,"Workflow uses employee lock and transaction boundaries");
+        // Portal callers carry no ERP administrative role. Scope is the authenticated employee.
+        var portalHeader = new ServiceHeader { ApplicationUserName = "employee", ApplicationUserEmployeeId = employee.Id };
+        deny = true;
+        var own = make(DateTime.Today.AddDays(20), DateTime.Today.AddDays(21)); own.Status = 1; applications.Clear(); applications.Add(own);
+        var foreign = LeaveApplicationFactory.CreateLeaveApplication(Guid.NewGuid(), policy.Id, new Duration(DateTime.Today.AddDays(25), DateTime.Today.AddDays(26)), "Other employee", 0, null, null, null, null, null);
+        foreign.Status = 1; foreign.CreatedBy = "employee"; applications.Add(foreign);
+        Check(service.FindOwnLeaveApplication(own.Id, portalHeader) != null, "Portal can read own record without administrative role");
+        Check(service.FindOwnLeaveApplication(foreign.Id, portalHeader) == null, "Portal cannot read another employee even when creator matches");
+        Check(!service.UpdateOwnLeaveApplication(new LeaveApplicationDTO { Id = foreign.Id }, portalHeader), "Portal cannot edit another employee");
+        Check(!service.WithdrawOwnLeaveApplication(foreign.Id, portalHeader) && foreign.Status == 1, "Portal cannot withdraw another employee even when creator matches");
+        var portalPreview = service.PreviewOwnLeave(policy.Id, DateTime.Today.AddDays(30), DateTime.Today.AddDays(31), null, portalHeader);
+        Check(portalPreview.CanSubmit, "Portal preview works without administrative permission");
+        Check(!service.PreviewOwnLeave(policy.Id, DateTime.Today.AddDays(-2), DateTime.Today.AddDays(-1), null, portalHeader).CanSubmit, "Portal preview rejects backdated submission");
+        try { service.PreviewOwnLeave(policy.Id, DateTime.Today.AddDays(30), DateTime.Today.AddDays(31), foreign.Id, portalHeader); throw new Exception("Foreign preview accepted"); }
+        catch (UnauthorizedAccessException) { checks++; }
+        Check(service.GetOwnLeaveStatistics(policy.Id, DateTime.Today, 0, portalHeader).HistoryCount == 1, "Portal statistics contain only own history");
+        Check(service.WithdrawOwnLeaveApplication(own.Id, portalHeader) && own.Status == (byte)LeaveApplicationStatus.Withdrawn, "Portal withdrawal preserves pending-only transition");
+        Reject(() => service.PreviewLeave(employee.Id, policy.Id, DateTime.Today, DateTime.Today.AddDays(1), null, portalHeader), "ERP preview still requires administrative permission");
+        try { service.FindPortalProcessingApplications(1, 0, 20, portalHeader); throw new Exception("Processing permission bypassed"); }
+        catch (UnauthorizedAccessException) { checks++; }
+        Reject(() => service.FindOwnLeaveApplications(-1, 20, portalHeader), "Portal rejects negative page");
+        Reject(() => service.FindOwnLeaveApplications(0, 101, portalHeader), "Portal limits page size");
+        deny = false;
         Console.WriteLine("PASS: "+checks+" leave calendar, balance, recall, approval, withdrawal and notification assertions.");
     }
 }

@@ -1,10 +1,12 @@
-﻿using Application.MainBoundedContext.DTO;
+using Application.MainBoundedContext.DTO;
 using Application.MainBoundedContext.DTO.AdministrationModule;
 using Application.MainBoundedContext.DTO.HumanResourcesModule;
 using Application.MainBoundedContext.Services;
 using Application.Seedwork;
 using Domain.MainBoundedContext.HumanResourcesModule.Aggregates.EmployeeAgg;
 using Domain.MainBoundedContext.HumanResourcesModule.Aggregates.SalaryCardAgg;
+using Domain.MainBoundedContext.RegistryModule.Aggregates.CustomerAgg;
+using Domain.MainBoundedContext.ValueObjects;
 using Domain.Seedwork;
 using Domain.Seedwork.Specification;
 using Infrastructure.Crosscutting.Framework.Utils;
@@ -12,6 +14,7 @@ using Numero3.EntityFramework.Interfaces;
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Text.RegularExpressions;
 
 namespace Application.MainBoundedContext.HumanResourcesModule.Services
 {
@@ -19,12 +22,14 @@ namespace Application.MainBoundedContext.HumanResourcesModule.Services
     {
         private readonly IDbContextScopeFactory _dbContextScopeFactory;
         private readonly IRepository<Employee> _employeeRepository;
+        private readonly IRepository<Customer> _customerRepository;
         private readonly IRepository<SalaryCard> _salaryCardRepository;
         private readonly IBrokerService _brokerService;
 
         public EmployeeAppService(
            IDbContextScopeFactory dbContextScopeFactory,
            IRepository<Employee> employeeRepository,
+           IRepository<Customer> customerRepository,
            IRepository<SalaryCard> salaryCardRepository,
            IBrokerService brokerService)
         {
@@ -42,8 +47,56 @@ namespace Application.MainBoundedContext.HumanResourcesModule.Services
 
             _dbContextScopeFactory = dbContextScopeFactory;
             _employeeRepository = employeeRepository;
+            _customerRepository = customerRepository ?? throw new ArgumentNullException(nameof(customerRepository));
             _salaryCardRepository = salaryCardRepository;
             _brokerService = brokerService;
+        }
+
+        public EmployeeDTO FindCurrentEmployee(ServiceHeader serviceHeader)
+        {
+            if (serviceHeader == null || string.IsNullOrWhiteSpace(serviceHeader.ApplicationUserName)
+                || !serviceHeader.ApplicationUserEmployeeId.HasValue || serviceHeader.ApplicationUserEmployeeId == Guid.Empty)
+                throw new UnauthorizedAccessException("Your account must be linked to an employee to use the HR portal.");
+            var employee = FindEmployee(serviceHeader.ApplicationUserEmployeeId.Value, serviceHeader);
+            if (employee == null || employee.IsLocked)
+                throw new UnauthorizedAccessException("Your linked employee record is unavailable or locked.");
+            return employee;
+        }
+
+        public void UpdateCurrentEmployeeContact(IDictionary<string, string> changes, ServiceHeader serviceHeader)
+        {
+            // Resolve ownership independently of anything supplied in the payload.
+            FindCurrentEmployee(serviceHeader);
+            if (changes == null || changes.Count == 0 || changes.Keys.Any(key =>
+                key != "CustomerAddressEmail" && key != "CustomerAddressMobileLine"))
+                throw new EmployeeProfileValidationException("Provide email and/or mobile only. Other details are HR-controlled.");
+
+            var values = changes.ToDictionary(x => x.Key, x => string.IsNullOrWhiteSpace(x.Value) ? null : x.Value.Trim());
+            string email, mobile;
+            if (values.TryGetValue("CustomerAddressEmail", out email) && email != null &&
+                (email.Length > 254 || !Regex.IsMatch(email, @"^[^\s@]+@[^\s@]+\.[^\s@]+$")))
+                throw new EmployeeProfileValidationException("Enter a valid email address of at most 254 characters.");
+            if (values.TryGetValue("CustomerAddressMobileLine", out mobile) && mobile != null &&
+                !Regex.IsMatch(mobile, @"^\+?[0-9 ()-]{7,20}$"))
+                throw new EmployeeProfileValidationException("Enter a valid mobile number, using digits and an optional leading +.");
+
+            using (var scope = _dbContextScopeFactory.Create())
+            {
+                var employee = _employeeRepository.Get(serviceHeader.ApplicationUserEmployeeId.Value, serviceHeader);
+                if (employee == null || employee.IsLocked)
+                    throw new UnauthorizedAccessException("Your linked employee record is unavailable or locked.");
+                var customer = _customerRepository.Get(employee.CustomerId, serviceHeader);
+                if (customer == null || customer.IsLocked)
+                    throw new UnauthorizedAccessException("Your linked customer record is unavailable or locked.");
+                var address = customer.Address;
+                customer.Address = new Address(address?.AddressLine1, address?.AddressLine2, address?.Street,
+                    address?.PostalCode, address?.City,
+                    values.ContainsKey("CustomerAddressEmail") ? email : address?.Email,
+                    address?.LandLine, values.ContainsKey("CustomerAddressMobileLine") ? mobile : address?.MobileLine);
+                customer.ModifiedBy = serviceHeader.ApplicationUserName;
+                customer.ModifiedDate = DateTime.Now;
+                scope.SaveChanges(serviceHeader);
+            }
         }
 
         public EmployeeDTO AddNewEmployee(EmployeeDTO employeeDTO, ServiceHeader serviceHeader)

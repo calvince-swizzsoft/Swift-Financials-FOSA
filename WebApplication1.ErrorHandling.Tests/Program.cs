@@ -1,4 +1,4 @@
-using Newtonsoft.Json.Linq;
+﻿using Newtonsoft.Json.Linq;
 using System;
 using System.Collections.Generic;
 using System.Net;
@@ -29,6 +29,9 @@ namespace WebApplication1.ErrorHandling.Tests
 
         private static async Task Run()
         {
+            await PipelineFailureIsLoggedAndSanitized();
+            await FrameworkGenericErrorIsNormalized();
+            await CancellationIsPropagated();
             await StandardEnvelopeUsesDocumentedShape();
             await ClassifiedExceptionKeepsStatusAndCode();
             await UnexpectedExceptionIsSanitized();
@@ -40,6 +43,100 @@ namespace WebApplication1.ErrorHandling.Tests
             await AllowedOriginIsAddedToFrameworkError();
             await UnapprovedOriginIsNotAddedToFrameworkError();
             await ExternalVersionedErrorIsNotRewritten();
+        }
+
+        private static async Task PipelineFailureIsLoggedAndSanitized()
+        {
+            var request = NewRequest();
+            request.Headers.Add("Origin", "http://localhost:5173");
+            var id = "test-" + Guid.NewGuid().ToString("N");
+            request.Headers.Add(CorrelationIdHandler.HeaderName, id);
+            var handler = new CorrelationIdHandler
+            {
+                InnerHandler = new ApiErrorNormalizationHandler { InnerHandler = new ThrowingHandler() }
+            };
+            using (var invoker = new HttpMessageInvoker(handler))
+            using (var response = await invoker.SendAsync(request, CancellationToken.None))
+            {
+                var body = await response.Content.ReadAsStringAsync();
+                var json = JObject.Parse(body);
+                Equal(HttpStatusCode.InternalServerError, response.StatusCode, "pipeline failure status");
+                Equal(ErrorCodes.InternalError, (string)json["error"]["code"], "pipeline error code");
+                Equal(id, (string)json["correlationId"], "pipeline correlation body");
+                Equal(id, Header(response), "pipeline correlation header");
+                False(body.Contains("diagnostic-test-inner"), "pipeline exception leaked");
+                Equal("http://localhost:5173", string.Join("", response.Headers.GetValues("Access-Control-Allow-Origin")), "pipeline CORS");
+            }
+            var log = System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "App_Data", "ApiErrors",
+                "api-errors-" + DateTime.UtcNow.ToString("yyyyMMdd") + ".log");
+            var saved = System.IO.File.ReadAllText(log);
+            False(!saved.Contains(id) || !saved.Contains("diagnostic-test-inner"), "full exception and correlation ID were not persisted");
+            Equal(CorrelationIdHandler.GetCorrelationId(NewRequestWithId(id)), id, "correlation outside pipeline");
+        }
+
+        private static HttpRequestMessage NewRequestWithId(string id)
+        {
+            var request = NewRequest();
+            request.Headers.Add(CorrelationIdHandler.HeaderName, id);
+            Equal(CorrelationIdHandler.GetCorrelationId(request), CorrelationIdHandler.GetCorrelationId(request), "stable correlation");
+            return request;
+        }
+
+        private sealed class ThrowingHandler : HttpMessageHandler
+        {
+            protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+            {
+                throw new InvalidOperationException("diagnostic-test-outer", new Exception("diagnostic-test-inner"));
+            }
+        }
+
+        private static async Task FrameworkGenericErrorIsNormalized()
+        {
+            var handler = new CorrelationIdHandler
+            {
+                InnerHandler = new ApiErrorNormalizationHandler { InnerHandler = new FrameworkErrorHandler() }
+            };
+            using (var invoker = new HttpMessageInvoker(handler))
+            using (var response = await invoker.SendAsync(NewRequest(), CancellationToken.None))
+            {
+                var json = JObject.Parse(await response.Content.ReadAsStringAsync());
+                Equal(HttpStatusCode.InternalServerError, response.StatusCode, "framework 500 status");
+                Equal(ErrorCodes.InternalError, (string)json["error"]["code"], "framework 500 code");
+                Equal(Header(response), (string)json["correlationId"], "framework 500 reference");
+            }
+        }
+
+        private static async Task CancellationIsPropagated()
+        {
+            var source = new CancellationTokenSource();
+            var handler = new ApiErrorNormalizationHandler { InnerHandler = new CancelHandler(source) };
+            using (source)
+            using (var invoker = new HttpMessageInvoker(handler))
+            {
+                try { await invoker.SendAsync(NewRequest(), source.Token); }
+                catch (OperationCanceledException) { return; }
+                throw new InvalidOperationException("Cancellation was converted to an API error.");
+            }
+        }
+
+        private sealed class FrameworkErrorHandler : HttpMessageHandler
+        {
+            protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+            {
+                return Task.FromResult(request.CreateErrorResponse(HttpStatusCode.InternalServerError, "An error has occurred."));
+            }
+        }
+
+        private sealed class CancelHandler : HttpMessageHandler
+        {
+            private readonly CancellationTokenSource source;
+            public CancelHandler(CancellationTokenSource source) { this.source = source; }
+            protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+            {
+                source.Cancel();
+                cancellationToken.ThrowIfCancellationRequested();
+                throw new InvalidOperationException("Expected cancellation.");
+            }
         }
 
         private static async Task StandardEnvelopeUsesDocumentedShape()

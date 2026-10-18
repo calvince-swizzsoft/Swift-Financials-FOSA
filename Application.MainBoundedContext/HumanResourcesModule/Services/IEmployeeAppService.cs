@@ -1,4 +1,4 @@
-﻿using Application.MainBoundedContext.DTO;
+using Application.MainBoundedContext.DTO;
 using Application.MainBoundedContext.DTO.AdministrationModule;
 using Application.MainBoundedContext.DTO.HumanResourcesModule;
 using Infrastructure.Crosscutting.Framework.Utils;
@@ -9,6 +9,10 @@ namespace Application.MainBoundedContext.HumanResourcesModule.Services
 {
     public interface IEmployeeAppService
     {
+        // Resolves only the authenticated employee; rejects missing or locked records.
+        EmployeeDTO FindCurrentEmployee(ServiceHeader serviceHeader);
+        void UpdateCurrentEmployeeContact(IDictionary<string, string> changes, ServiceHeader serviceHeader);
+
         EmployeeDTO AddNewEmployee(EmployeeDTO employeeDTO, ServiceHeader serviceHeader);
 
         bool UpdateEmployee(EmployeeDTO employeeDTO, ServiceHeader serviceHeader);
@@ -28,5 +32,10 @@ namespace Application.MainBoundedContext.HumanResourcesModule.Services
         List<EmployeeDTO> FindEmployees(SalaryProcessingDTO salaryPeriodDTO, List<SalaryGroupDTO> salaryGroups, List<BranchDTO> branches, List<DepartmentDTO> departments, ServiceHeader serviceHeader);
 
         EmployeeDTO FindEmployee(int serialNumber, ServiceHeader serviceHeader);
+    }
+
+    public sealed class EmployeeProfileValidationException : Exception
+    {
+        public EmployeeProfileValidationException(string message) : base(message) { }
     }
 }

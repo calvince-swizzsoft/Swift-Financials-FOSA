@@ -13,7 +13,7 @@ namespace Application.MainBoundedContext.HumanResourcesModule.Services
         {
             start = start.Date; end = end.Date;
             if (end < start || end.Year == 9999 || (end - start).TotalDays > 366)
-                throw new InvalidOperationException("Select a valid leave interval of at most 367 calendar days.");
+                throw new LeaveValidationException("Select a valid leave interval of at most 367 calendar days.");
             var excluded = (holidays ?? Enumerable.Empty<HolidayDTO>()).Where(x => !x.IsLocked).ToList();
             var result = new List<DateTime>();
             for (var day = start; day <= end; day = day.AddDays(1))
@@ -38,7 +38,7 @@ namespace Application.MainBoundedContext.HumanResourcesModule.Services
                 case LeaveUnitTypes.Weekly: return date.Date.AddDays(-(((int)date.DayOfWeek + 6) % 7));
                 case LeaveUnitTypes.Monthly: return new DateTime(date.Year, date.Month, 1);
                 case LeaveUnitTypes.Yearly: return new DateTime(date.Year, 1, 1);
-                default: throw new InvalidOperationException("Select a valid leave entitlement cycle.");
+                default: throw new LeaveValidationException("Select a valid leave entitlement cycle.");
             }
         }
         public static DateTime CycleEnd(DateTime start, byte unit)
@@ -48,16 +48,16 @@ namespace Application.MainBoundedContext.HumanResourcesModule.Services
                 case LeaveUnitTypes.Weekly: return start.AddDays(6);
                 case LeaveUnitTypes.Monthly: return start.AddMonths(1).AddDays(-1);
                 case LeaveUnitTypes.Yearly: return start.AddYears(1).AddDays(-1);
-                default: throw new InvalidOperationException("Select a valid leave entitlement cycle.");
+                default: throw new LeaveValidationException("Select a valid leave entitlement cycle.");
             }
         }
 
         public static decimal Entitlement(LeaveTypeDTO policy, DateTime? commencement, DateTime asAt)
         {
             if (!policy.IsAccrued) return policy.Entitlement;
-            if (!commencement.HasValue) throw new InvalidOperationException("Set the employee's employment start date before using accrued leave.");
+            if (!commencement.HasValue) throw new LeaveValidationException("Set the employee's employment start date before using accrued leave.");
             var start = commencement.Value.Date;
-            if (asAt.Date < start) throw new InvalidOperationException("Leave cannot begin before employment starts.");
+            if (asAt.Date < start) throw new LeaveValidationException("Leave cannot begin before employment starts.");
             int periods;
             switch ((LeaveUnitTypes)policy.UnitType)
             {
@@ -70,7 +70,7 @@ namespace Application.MainBoundedContext.HumanResourcesModule.Services
                     periods = asAt.Year - start.Year;
                     if (start.AddYears(periods) > asAt.Date) periods--;
                     break;
-                default: throw new InvalidOperationException("Select a valid leave entitlement cycle.");
+                default: throw new LeaveValidationException("Select a valid leave entitlement cycle.");
             }
             return policy.Entitlement * Math.Max(0, periods);
         }
