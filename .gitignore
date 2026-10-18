@@ -9,6 +9,11 @@
 
 # Generated deployment packages and verification extracts
 /deployment-artifacts/
+/tools/artifacts/
+
+# Local build and diagnostic logs
+/build.log
+/tools/error-diagnostics-*.log
 
 # NuGet
 packages/
@@ -22,6 +27,7 @@ packages/
 # Visual Studio database project cache
 *.dbmdl
 *.jfm
+.dacfx/
 
 # Visual Studio migration reports
 UpgradeLog*.htm
