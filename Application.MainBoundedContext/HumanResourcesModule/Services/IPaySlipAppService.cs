@@ -11,6 +11,10 @@ namespace Application.MainBoundedContext.HumanResourcesModule.Services
 {
     public interface IPaySlipAppService
     {
+        PageCollectionInfo<PaySlipDTO> FindOwnPostedPaySlips(int pageIndex, int pageSize, ServiceHeader header);
+        PaySlipDTO FindOwnPostedPaySlip(Guid id, ServiceHeader header);
+        List<PaySlipEntryDTO> FindOwnPostedPaySlipEntries(Guid id, ServiceHeader header);
+
         bool PurgePaySlips(SalaryProcessingDTO salaryPeriodDTO, ServiceHeader serviceHeader);
 
         bool AddNewPaySlips(List<PaySlipDTO> paySlipDTOs, ServiceHeader serviceHeader);

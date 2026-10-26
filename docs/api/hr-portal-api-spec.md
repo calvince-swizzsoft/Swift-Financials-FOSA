@@ -1,4 +1,4 @@
-# HR Portal API
+﻿# HR Portal API
 
 Base URL: `http://<server>:8081/backend`
 
@@ -37,6 +37,31 @@ Profile update body (send either or both fields; null clears a field):
   "CustomerAddressMobileLine": "+254700000000"
 }
 ```
+
+## Personal payslips
+
+All routes are authenticated GET requests under `/api/hr-portal/me/payslips`.
+Employee identity is derived from the token and checked against an existing,
+unlocked employee. No employee ID is accepted from the client.
+
+| Route | Purpose |
+| --- | --- |
+| `?pageIndex=0&pageSize=20` | Own posted payslip history, newest first |
+| `/{id}` | Own posted payslip details |
+| `/{id}/entries` | Own posted payslip earnings/deductions |
+
+History uses the standard portal page envelope. Page index starts at zero;
+page size must be 1–100. Empty history returns an empty PageCollection.
+Header fields: Id, SalaryPeriodId, SalaryPeriodPostingPeriodDescription,
+SalaryPeriodMonth, SalaryPeriodMonthDescription, Status, StatusDescription,
+NetPay, CreatedDate. Period labels are included for display/filtering without
+exposing the payroll-wide salary-period catalogue.
+Entry fields: Id, PaySlipId, Description, SalaryHeadType,
+SalaryHeadTypeDescription, SalaryHeadCategory, SalaryHeadCategoryDescription,
+Principal, Interest. Internal G/L and customer-account configuration is omitted.
+Missing, foreign-owned and unposted payslips return the same 404 response.
+Unlinked/locked employees receive 403. No payroll processing, posting, closing,
+salary-card maintenance, payroll-wide summaries or PDF download is exposed.
 
 ## Personal leave
 

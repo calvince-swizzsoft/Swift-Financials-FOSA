@@ -18,6 +18,7 @@ namespace Application.MainBoundedContext.HumanResourcesModule.Services
 {
     public class PaySlipAppService : IPaySlipAppService
     {
+        private readonly IEmployeeAppService _employeeAppService;
         private readonly IDbContextScopeFactory _dbContextScopeFactory;
         private readonly IRepository<PaySlip> _paySlipRepository;
         private readonly IRepository<PaySlipEntry> _paySlipEntryRepository;
@@ -29,7 +30,8 @@ namespace Application.MainBoundedContext.HumanResourcesModule.Services
            IRepository<PaySlip> paySlipRepository,
            IRepository<PaySlipEntry> paySlipEntryRepository,
            ILoanProductAppService loanProductAppService,
-           ISqlCommandAppService sqlCommandAppService)
+           ISqlCommandAppService sqlCommandAppService,
+           IEmployeeAppService employeeAppService)
         {
             if (dbContextScopeFactory == null)
                 throw new ArgumentNullException(nameof(dbContextScopeFactory));
@@ -46,11 +48,49 @@ namespace Application.MainBoundedContext.HumanResourcesModule.Services
             if (sqlCommandAppService == null)
                 throw new ArgumentNullException(nameof(sqlCommandAppService));
 
+            _employeeAppService = employeeAppService ?? throw new ArgumentNullException(nameof(employeeAppService));
             _dbContextScopeFactory = dbContextScopeFactory;
             _paySlipRepository = paySlipRepository;
             _paySlipEntryRepository = paySlipEntryRepository;
             _loanProductAppService = loanProductAppService;
             _sqlCommandAppService = sqlCommandAppService;
+        }
+
+        public PageCollectionInfo<PaySlipDTO> FindOwnPostedPaySlips(int pageIndex, int pageSize, ServiceHeader header)
+        {
+            var employee = _employeeAppService.FindCurrentEmployee(header);
+            if (pageIndex < 0 || pageSize < 1 || pageSize > 100)
+                throw new ArgumentOutOfRangeException("pageSize", "Use pageIndex >= 0 and pageSize between 1 and 100.");
+            using (_dbContextScopeFactory.CreateReadOnly())
+            {
+                var spec = new DirectSpecification<PaySlip>(x => x.SalaryCard.EmployeeId == employee.Id && x.Status == (byte)PaySlipStatus.Posted);
+                var page = _paySlipRepository.AllMatchingPaged<PaySlipDTO>(spec, pageIndex, pageSize,
+                    new List<string> { "SequentialId" }, false, header);
+                return page ?? new PageCollectionInfo<PaySlipDTO> { PageCollection = new List<PaySlipDTO>(), ItemsCount = 0 };
+            }
+        }
+
+        public PaySlipDTO FindOwnPostedPaySlip(Guid id, ServiceHeader header)
+        {
+            var employee = _employeeAppService.FindCurrentEmployee(header);
+            using (_dbContextScopeFactory.CreateReadOnly())
+            {
+                var spec = new DirectSpecification<PaySlip>(x => x.Id == id && x.SalaryCard.EmployeeId == employee.Id && x.Status == (byte)PaySlipStatus.Posted);
+                var payslip = _paySlipRepository.AllMatching(spec, header).SingleOrDefault();
+                return payslip == null ? null : payslip.ProjectedAs<PaySlipDTO>();
+            }
+        }
+
+        public List<PaySlipEntryDTO> FindOwnPostedPaySlipEntries(Guid id, ServiceHeader header)
+        {
+            // Scope child entries through the same employee and posted-state filter in SQL.
+            var employee = _employeeAppService.FindCurrentEmployee(header);
+            using (_dbContextScopeFactory.CreateReadOnly())
+            {
+                var spec = new DirectSpecification<PaySlip>(x => x.Id == id && x.SalaryCard.EmployeeId == employee.Id && x.Status == (byte)PaySlipStatus.Posted);
+                var payslip = _paySlipRepository.AllMatching(spec, header).SingleOrDefault();
+                return payslip == null ? null : payslip.PaySlipEntries.ProjectedAsCollection<PaySlipEntryDTO>();
+            }
         }
 
         public bool PurgePaySlips(SalaryProcessingDTO salaryPeriodDTO, ServiceHeader serviceHeader)

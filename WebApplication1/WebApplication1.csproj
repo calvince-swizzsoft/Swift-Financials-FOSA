@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="utf-8"?>
+﻿<?xml version="1.0" encoding="utf-8"?>
 <Project ToolsVersion="15.0" DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
   <Import Project="$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props" Condition="Exists('$(MSBuildExtensionsPath)\$(MSBuildToolsVersion)\Microsoft.Common.props')" />
   <PropertyGroup>
@@ -309,6 +309,7 @@
     <Compile Include="Areas\HumanResource\Controllers\DepartmentsController.cs" />
     <Compile Include="Areas\HumanResource\Controllers\DesignationsController.cs" />
     <Compile Include="Areas\HumanResource\Controllers\EmployeeController.cs" />
+    <Compile Include="Areas\HRPortal\Controllers\PortalPaySlipsController.cs" />
     <Compile Include="Areas\HRPortal\Controllers\PortalProfileController.cs" />
     <Compile Include="Areas\HRPortal\Controllers\PortalLeaveController.cs" />
     <Compile Include="Areas\HumanResource\Controllers\EmployeeDocumentsController.cs" />

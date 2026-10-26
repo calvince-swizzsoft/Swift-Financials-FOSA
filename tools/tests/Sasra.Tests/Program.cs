@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Linq;
 using System.Collections.Generic;
 using System.Reflection;
@@ -36,6 +36,7 @@ class Program
  static void Reject(Action<SasraVersionDTO> mutate,string field){var d=Model();mutate(d);try{SasraSetupAppService.ValidateVersion(d);throw new Exception("Invalid accepted");}catch(SasraSetupException e){Check(e.Field==field,"Useful field: "+field);}}
  static void Main(string[] args)
  {
+  if(args.Length == 1 && args[0] == "--portal-payslip-tests") { PortalPaySlipSecurityTests.Run(); return; }
   if(args.Length==2&&args[0]=="--install-standard-catalogue"){CatalogueInstall.Run(args[1]);return;}
   if(args.Length==3 && (args[0]=="--form9-migration-script" || args[0]=="--form9-migrate" || args[0]=="--form9-verify-reads")){Form9Database.Run(args[0],args[1],args[2]);return;}
   if(args.Length == 1 && args[0] == "--hr-portal-tests") { LeaveWorkflowTests.Run(); HrPortalSecurityTests.Run(); return; }
