@@ -4,6 +4,7 @@
 *.suo
 
 # Build results
+[Aa]rtifacts/iis/
 [Bb]in/
 [Oo]bj/
 
