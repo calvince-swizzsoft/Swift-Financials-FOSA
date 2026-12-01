@@ -217,7 +217,7 @@ namespace SwiftFinancials.TransportApi.Controllers
             var product = db.Set<SavingsProduct>().Find(account.CustomerAccountType.TargetProductId);
             if (account.Customer.IsLocked || product?.IsLocked == true)
                 throw TransportError.Reject("account_locked");
-            if (product == null)
+            if (product == null || TransportLedger.IsFeeCollectionProduct(product))
                 throw TransportError.Reject("account_ineligible");
             if (debitAmount.HasValue && TransportLedger.Spendable(db, account, product) < debitAmount.Value)
                 throw TransportError.Reject("insufficient_funds");

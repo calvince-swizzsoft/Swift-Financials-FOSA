@@ -24,4 +24,10 @@
 
 ## Acceptance and rollout
 
-Before the pilot, both teams will verify cash and M-Pesa collections, parcel insurance, refunds, savings-funded onboarding, blocked payouts, duplicate requests, a lost response after posting, and a full day's reconciliation. SwiftFinancials will commit the journal and its unique Transport reference together in the existing database. That guarantee may require a small database change for the reference. The current test configuration is sufficient for this integration test. Before onboarding a second SACCO, SwiftFinancials must verify that each API deployment resolves to its own database because the current runtime factory uses a hard-coded connection name.
+Before the pilot, both teams will verify cash and M-Pesa collections, parcel insurance, refunds, savings-funded onboarding, blocked payouts, duplicate requests, a lost response after posting, and a full day's reconciliation. SwiftFinancials will commit the journal and its unique Transport reference together in the existing database. That guarantee may require a small database change for the reference. The current test configuration is sufficient for this integration test.
+
+## V1 scope
+
+- **Single SACCO.** V1 covers one SACCO and its SwiftFinancials deployment. Multi-SACCO rollout and database isolation verification are deferred.
+- **SMS.** Transport continues to send SMS through its own gateway.
+- **Teller-paid onboarding fees.** The teller deposits cash into the member’s Vehicle Onboarding Fee account, which credits Vehicle Onboarding Income. Transport staff give Finance the receipt number. Finance checks the payment, then Transport marks the fee paid. This check is manual in v1.

@@ -18,6 +18,10 @@ namespace SwiftFinancials.TransportApi
         internal static bool IsActive(CustomerAccount account) =>
             account.RecordStatus == (byte)RecordStatus.Approved && account.Status == (byte)CustomerAccountStatus.Normal;
 
+        internal static bool IsFeeCollectionProduct(SavingsProduct product) =>
+            product.MaximumAllowedWithdrawal == 0m &&
+            product.ChartOfAccount.AccountType == (short)ChartOfAccountType.Income;
+
         internal static string AccountNumber(Customer member, CustomerAccount account) =>
             string.Format("{0:D3}-{1:D7}-{2:D3}-{3:D3}", account.Branch.Code, member.SerialNumber,
                 account.CustomerAccountType.ProductCode, account.CustomerAccountType.TargetProductCode);

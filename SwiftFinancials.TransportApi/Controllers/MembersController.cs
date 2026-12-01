@@ -88,6 +88,9 @@ namespace SwiftFinancials.TransportApi.Controllers
                     var productId = account.CustomerAccountType.TargetProductId;
                     var kind = (ProductCode)account.CustomerAccountType.ProductCode;
                     var savings = kind == ProductCode.Savings ? db.Set<SavingsProduct>().Find(productId) : null;
+                    var feeCollection = savings != null && TransportLedger.IsFeeCollectionProduct(savings);
+                    if (feeCollection)
+                        kind = default;
                     var productName = savings?.Description;
                     if (kind == ProductCode.Loan)
                         productName = db.Set<LoanProduct>().Find(productId)?.Description;
@@ -102,7 +105,7 @@ namespace SwiftFinancials.TransportApi.Controllers
                         kind = Enum.IsDefined(typeof(ProductCode), kind) ? kind.ToString() : "Other",
                         isActive = TransportLedger.IsActive(member) && TransportLedger.IsActive(account),
                         isLocked = member.IsLocked || (savings?.IsLocked ?? false),
-                        availableBalance = savings == null ? 0m : Math.Max(0m, TransportLedger.Spendable(db, account, savings))
+                        availableBalance = savings == null || feeCollection ? 0m : Math.Max(0m, TransportLedger.Spendable(db, account, savings))
                     };
                 }).ToArray();
                 return Ok(result);

@@ -208,6 +208,9 @@ namespace WebApplication1.Controllers
             transactionModel.Reference = string.Format("{0}", SelectedCustomerAccount.CustomerReference1);
 
             var targetSavingsProduct = _savingsProductAppService.FindSavingsProduct(SelectedCustomerAccount.CustomerAccountTypeTargetProductId, transactionModel.BranchId, serviceHeader);
+            if (IsFeeCollectionProduct(targetSavingsProduct) &&
+                transactionModel.Type != (int)FrontOfficeTransactionType.CashDeposit)
+                return BadRequest("This account accepts cash fee payments only.");
            
 
             transactionModel.Teller.Id = SelectedTeller.Id;
@@ -620,6 +623,9 @@ namespace WebApplication1.Controllers
                             var SelectedCustomer = _customerAppService.FindCustomer(customerAccount.CustomerId, serviceHeader);
 
                             var selectedProduct = _savingsProductAppService.FindSavingsProduct(customerAccount.CustomerAccountTypeTargetProductId, model.BranchId, serviceHeader);
+
+                            if (IsFeeCollectionProduct(selectedProduct))
+                                return BadRequest("Withdrawals are unavailable for this fee account.");
 
                             model.DebitChartOfAccountId = selectedProduct.ChartOfAccountId;
 
@@ -1466,6 +1472,10 @@ namespace WebApplication1.Controllers
             public JournalDTO TransactionJournal { get; set; }
         }
 
+
+        private static bool IsFeeCollectionProduct(SavingsProductDTO product) =>
+            product != null && product.ChartOfAccountAccountType == (int)ChartOfAccountType.Income &&
+            product.MaximumAllowedWithdrawal == 0m;
 
         private TellerDTO GetCurrentTeller(ServiceHeader serviceHeader)
         {
