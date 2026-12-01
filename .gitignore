@@ -15,6 +15,7 @@ packages/
 *.rsuser
 *.userosscache
 *.sln.docstates
+/SwiftFinancialz.slnLaunch
 
 # Test results
 TestResults/

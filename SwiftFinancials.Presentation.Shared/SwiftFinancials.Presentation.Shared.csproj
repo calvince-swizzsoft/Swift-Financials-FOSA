@@ -890,9 +890,6 @@
     <Compile Include="..\Application.MainBoundedContext.DTO\InventoryModule\SalesOrderEntryDTO.cs">
       <Link>Application.MainBoundedContext.DTO\SalesOrderEntryDTO.cs</Link>
     </Compile>
-    <Compile Include="..\Application.MainBoundedContext.DTO\InventoryModule\CategoryBindingModel.cs">
-      <Link>Application.MainBoundedContext.DTO\CategoryBindingModel.cs</Link>
-    </Compile>
     <Compile Include="..\Application.MainBoundedContext.DTO\JQueryDataTablesModel.cs">
       <Link>Application.MainBoundedContext.DTO\JQueryDataTablesModel.cs</Link>
     </Compile>
