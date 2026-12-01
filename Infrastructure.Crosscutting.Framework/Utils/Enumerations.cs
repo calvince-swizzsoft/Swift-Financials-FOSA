@@ -381,6 +381,20 @@ namespace Infrastructure.Crosscutting.Framework.Utils
 
     public enum SystemGeneralLedgerAccountCode
     {
+        [Description("Transport Mobile Money Clearing")]
+        TransportMobileMoneyClearing = 49000,
+        [Description("Transport Cash Clearing")]
+        TransportCashClearing = 49001,
+        [Description("Transport Revenue Holding")]
+        TransportRevenueHolding = 49002,
+        [Description("Fare Commission Income")]
+        FareCommissionIncome = 49003,
+        [Description("Parcel Commission Income")]
+        ParcelCommissionIncome = 49004,
+        [Description("Parcel Insurance Income")]
+        ParcelInsuranceIncome = 49005,
+        [Description("Vehicle Onboarding Income")]
+        VehicleOnboardingIncome = 49006,
         [Description("Payables Control")]
         PayablesControl = 0xBEBA/*48826*/,
         [Description("External Cheques Control")]
@@ -1519,6 +1533,8 @@ namespace Infrastructure.Crosscutting.Framework.Utils
         AbcBank = 128,
         [Description("Broker")]
         Broker = 256,
+        [Description("Transport")]
+        Transport = 512,
     }
 
     public enum AlternateChannelFilter
@@ -2467,6 +2483,18 @@ namespace Infrastructure.Crosscutting.Framework.Utils
 
     public enum SystemTransactionCode
     {
+        [Description("Vehicle Onboarding Fee")]
+        VehicleOnboardingFee = 92,
+        [Description("Parcel Charge")]
+        ParcelCharge = 93,
+        [Description("Passenger Fare")]
+        PassengerFare = 94,
+        [Description("Transport Commission")]
+        TransportCommission = 95,
+        [Description("Owner Settlement")]
+        OwnerSettlement = 96,
+        [Description("Transport Refund")]
+        TransportRefund = 97,
         [Description("Unclassified")]
         Unclassified = 0,
         [Description("Cash Withdrawal (Customer)")]

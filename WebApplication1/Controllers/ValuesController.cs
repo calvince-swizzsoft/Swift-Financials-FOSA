@@ -9254,10 +9254,12 @@ namespace WebApplication1.Controllers
                             using (var cmd = new SqlCommand(@"
                         UPDATE [SwiftFinancialsDB_Live].[dbo].[swiftFin_Customers]
                         SET RecordStatus = 1,
-                            Remarks = @Remarks
+                            Remarks = @Remarks,
+                            ModifiedDate = @ModifiedDate
                         WHERE Id = @CustomerId", connection, transaction))
                             {
                                 cmd.Parameters.Add("@CustomerId", SqlDbType.UniqueIdentifier).Value = notification.CustomerId;
+                                cmd.Parameters.Add("@ModifiedDate", SqlDbType.DateTime2).Value = DateTime.Now;
                                 cmd.Parameters.Add("@Remarks", SqlDbType.NVarChar).Value =
                                     $"Member exited on {DateTime.Now:yyyy-MM-dd}. {notification.Remarks}";
                                 await cmd.ExecuteNonQueryAsync();
