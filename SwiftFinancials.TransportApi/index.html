@@ -1,0 +1,114 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>SwiftFinancials Transport API</title>
+  <style>
+    body { margin: 3rem auto; max-width: 54rem; padding: 0 1rem; font: 1rem/1.55 system-ui, sans-serif; color: #172334; }
+    h1 { line-height: 1.15; }
+    a { color: #164c95; }
+    code { overflow-wrap: anywhere; }
+    table { width: 100%; border-collapse: collapse; text-align: left; }
+    th, td { padding: .65rem .5rem; border-bottom: 1px solid #d8e1eb; vertical-align: top; }
+    pre { padding: 1rem; background: #f1f5f9; overflow: auto; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>SwiftFinancials Transport API</h1>
+    <p>Base path <code>/api/transport/v1</code>. The health check opens directly in a browser. For the other routes, use an HTTPS client that sends the required HMAC headers.</p>
+    <table>
+      <thead><tr><th scope="col">Method</th><th scope="col">Endpoint</th><th scope="col">Purpose</th></tr></thead>
+      <tbody>
+        <tr><td>GET</td><td><a href="api/transport/v1/health"><code>/health</code></a></td><td>Check that the API is running.</td></tr>
+        <tr><td>GET</td><td><a href="api/transport/v1/members?q=TRN-TEST-001&amp;by=memberNo"><code>/members?q={text}&amp;by={field}</code></a></td><td>Search by <code>memberNo</code>, <code>idNo</code>, <code>name</code>, or <code>phone</code>.</td></tr>
+        <tr><td>GET</td><td><a href="api/transport/v1/members/816232e8-1a1c-4fcf-a810-7e6643282203"><code>/members/{customerId}</code></a></td><td>Look up a member by GUID. This example uses Talia Mutisya.</td></tr>
+        <tr><td>GET</td><td><a href="api/transport/v1/members/816232e8-1a1c-4fcf-a810-7e6643282203/accounts"><code>/members/{customerId}/accounts</code></a></td><td>List Deposit Contribution and Share Capital for Talia.</td></tr>
+        <tr><td>GET</td><td><a href="api/transport/v1/members/changes?since=2026-01-01T00%3A00%3A00Z"><code>/members/changes?since={timestamp}</code></a></td><td>Read changes. Resume with <code>?cursor={X-Next-Cursor}</code>.</td></tr>
+        <tr><td>POST</td><td><a href="#posting"><code>/postings</code></a></td><td>Create a two-sided journal or get the receipt for an identical retry.</td></tr>
+        <tr><td>GET</td><td><a href="api/transport/v1/postings/TRN-FARE-TEST-001"><code>/postings/{externalReference}</code></a></td><td>Find the example posting after it has been submitted.</td></tr>
+        <tr><td>GET</td><td><a href="api/transport/v1/gl-accounts/TransportRevenueHolding/balance"><code>/gl-accounts/{code}/balance</code></a></td><td>Read the balance as debits minus credits.</td></tr>
+      </tbody>
+    </table>
+    <h2 id="authentication">Authentication</h2>
+    <p>Send <code>X-Key-Id</code>, <code>X-Timestamp</code> in UTC as <code>yyyy-MM-ddTHH:mm:ssZ</code>, and <code>X-Signature</code> as lowercase hex. Compute HMAC-SHA256 over the timestamp, uppercase method, and raw path including the query string, each followed by one line feed, then the exact body bytes. Use an empty body for GET.</p>
+    <h3>Local test setup</h3>
+    <p>In Postman, select a test environment with <code>baseUrl</code> set to the test API’s HTTPS address. For local IIS Express, use <code>https://localhost:44352</code>. Add the key ID and secret supplied for that host as <code>TransportKeyId</code> and <code>TransportSecret</code>. Keep the secret in your local environment. Run the signing script under <strong>Scripts → Pre-request</strong> so Postman adds fresh headers for each request.</p>
+    <details>
+      <summary>Postman pre-request signing script</summary>
+      <p>Use this script for the example GET requests and raw JSON POST requests on this page.</p>
+      <pre><code>const keyId = pm.environment.get("TransportKeyId");
+const secret = pm.environment.get("TransportSecret");
+if (!keyId || !secret) throw new Error("Set the test key ID and secret in the active environment.");
+
+const url = pm.variables.replaceIn(pm.request.url.toString());
+if (!/^https:\/\/[^/]+\//.test(url)) throw new Error("Use the full HTTPS request URL.");
+const target = url.replace(/^https:\/\/[^/]+/, "");
+const timestamp = new Date().toISOString().replace(/\.\d{3}Z$/, "Z");
+const method = pm.request.method.toUpperCase();
+const body = pm.request.body?.mode === "raw" ? pm.variables.replaceIn(pm.request.body.raw) : "";
+const encoder = new TextEncoder();
+const key = await crypto.subtle.importKey("raw", encoder.encode(secret),
+    { name: "HMAC", hash: "SHA-256" }, false, ["sign"]);
+const message = [timestamp, method, target, body].join("\n");
+const digest = await crypto.subtle.sign("HMAC", key, encoder.encode(message));
+const signature = Array.from(new Uint8Array(digest), byte =&gt; byte.toString(16).padStart(2, "0")).join("");
+
+pm.request.headers.upsert({ key: "X-Key-Id", value: keyId });
+pm.request.headers.upsert({ key: "X-Timestamp", value: timestamp });
+pm.request.headers.upsert({ key: "X-Signature", value: signature });</code></pre>
+    </details>
+    <h2 id="test-data">Fictional test members</h2>
+    <p>Use these fixtures on the seeded test database. Search with <code>?q=TRN-TEST-001&amp;by=memberNo</code>, <code>?q=254700000101&amp;by=phone</code>, or <code>?q=TRN-ID-001&amp;by=idNo</code>.</p>
+    <table>
+      <thead><tr><th scope="col">Member</th><th scope="col">Membership number</th><th scope="col">Phone</th><th scope="col">Status</th></tr></thead>
+      <tbody>
+        <tr><td>Talia Mutisya</td><td><code>TRN-TEST-001</code></td><td><code>254700000101</code></td><td>Active</td></tr>
+        <tr><td>Kito Wekesa</td><td><code>TRN-TEST-002</code></td><td><code>254700000102</code></td><td>Active</td></tr>
+        <tr><td>Mira Kiplagat</td><td><code>TRN-TEST-003</code></td><td><code>254700000103</code></td><td>Active</td></tr>
+        <tr><td>Juma Barasa</td><td><code>TRN-TEST-004</code></td><td><code>254700000104</code></td><td>Active, locked</td></tr>
+        <tr><td>Nia Koech</td><td><code>TRN-TEST-005</code></td><td><code>254700000105</code></td><td>Inactive</td></tr>
+      </tbody>
+    </table>
+    <p>Each member has Deposit Contribution (Savings), Share Capital (Investment), and Vehicle Onboarding Fee (Other). Talia’s customer ID is <code>816232e8-1a1c-4fcf-a810-7e6643282203</code> and her Deposit Contribution account ID is <code>8315accb-abbd-46ea-a7bb-571591e81ab6</code>. Use Deposit Contribution for Transport member-account postings.</p>
+    <p>To test member sync, first call <code>/members/changes?since=2026-01-01T00%3A00%3A00Z</code>. After applying the results, copy the <code>X-Next-Cursor</code> response header into the next request as <code>?cursor={value}</code>.</p>
+    <h2 id="gl-mappings">Test GL mappings</h2>
+    <p>Use the API code in the JSON <code>gl</code> field or balance URL.</p>
+    <table>
+      <thead><tr><th scope="col">API code</th><th scope="col">Test GL account</th></tr></thead>
+      <tbody>
+        <tr><td><code>TransportMobileMoneyClearing</code></td><td>1020</td></tr>
+        <tr><td><code>TransportCashClearing</code></td><td>1030</td></tr>
+        <tr><td><code>TransportRevenueHolding</code></td><td>2020</td></tr>
+        <tr><td><code>FareCommissionIncome</code></td><td>4010</td></tr>
+        <tr><td><code>ParcelCommissionIncome</code></td><td>4020</td></tr>
+        <tr><td><code>ParcelInsuranceIncome</code></td><td>4030</td></tr>
+        <tr><td><code>VehicleOnboardingIncome</code></td><td>4040</td></tr>
+      </tbody>
+    </table>
+    <h2 id="posting">Example journal request</h2>
+    <p>Send this raw JSON to <code>POST /api/transport/v1/postings</code> with <code>Content-Type: application/json</code>. This writes a test fare journal. Record the two GL balances first if you want to verify the change.</p>
+    <pre><code>{
+  "externalReference": "TRN-FARE-TEST-001",
+  "amount": 1500.00,
+  "debit": { "gl": "TransportMobileMoneyClearing" },
+  "credit": { "gl": "TransportRevenueHolding" },
+  "transactionCode": "PassengerFare",
+  "description": "Example fare"
+}</code></pre>
+    <ol>
+      <li>Expect <code>200 OK</code> with <code>externalReference</code>, <code>journalId</code>, and <code>postedAt</code>.</li>
+      <li>Send the identical body again. Expect the same <code>journalId</code>. If another tester already used this reference with different details, use a fresh reference for your first request and keep it for your retry.</li>
+      <li>Call <code>GET /api/transport/v1/postings/TRN-FARE-TEST-001</code> or substitute your reference. Expect the same receipt.</li>
+      <li>For a new posting, Mobile Money Clearing increases by KES 1,500 and Revenue Holding decreases by KES 1,500. The identical retry leaves both balances at their post-transaction values.</li>
+    </ol>
+    <h2 id="v1-scope">V1 scope</h2>
+    <ul>
+      <li><strong>Single SACCO.</strong> V1 covers one SACCO. Multi-SACCO rollout is deferred.</li>
+      <li><strong>SMS.</strong> Transport sends SMS through its own gateway.</li>
+      <li><strong>Teller-paid onboarding fees.</strong> The teller deposits cash into the member’s Vehicle Onboarding Fee account, which credits GL <code>4040</code>. Transport staff give Finance the receipt number. Finance checks the payment, then Transport marks the fee paid. This check is manual in v1.</li>
+    </ul>
+  </main>
+</body>
+</html>

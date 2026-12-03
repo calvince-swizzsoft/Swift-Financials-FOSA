@@ -306,6 +306,9 @@ namespace WebApplication1.Controllers
             var targetProduct = ResolveTransactionProduct(SelectedCustomerAccount, transactionModel.BranchId, serviceHeader, out productResolutionError);
             if (targetProduct == null)
                 return Json(new { success = false, message = productResolutionError, data = (object)null });
+            if (targetProduct.IsFeeCollection &&
+                transactionModel.Type != (int)FrontOfficeTransactionType.CashDeposit)
+                return BadRequest("This account accepts cash fee payments only.");
            
 
             transactionModel.Teller.Id = SelectedTeller.Id;
@@ -871,6 +874,9 @@ namespace WebApplication1.Controllers
                             if (selectedProduct.ChartOfAccountId == Guid.Empty)
                                 return BadRequest("The selected account product does not have a control G/L account configured.");
 
+                            if (selectedProduct.IsFeeCollection)
+                                return BadRequest("Withdrawals are unavailable for this fee account.");
+
                             model.DebitChartOfAccountId = selectedProduct.ChartOfAccountId;
 
                             var postResult = await ProcessCustomerTransactionAsync(model, currentTellerDTO, customerAccount, SelectedCustomer, selectedProduct);
@@ -1027,6 +1033,8 @@ namespace WebApplication1.Controllers
                         MaximumAllowedDeposit = savings.MaximumAllowedDeposit,
                         MaximumAllowedWithdrawal = savings.MaximumAllowedWithdrawal,
                         WithdrawalNoticePeriod = savings.WithdrawalNoticePeriod,
+                        IsFeeCollection = savings.ChartOfAccountAccountType == (int)ChartOfAccountType.Income &&
+                            savings.MaximumAllowedWithdrawal == 0m,
                         IsRefundable = true
                     };
 
@@ -1059,6 +1067,7 @@ namespace WebApplication1.Controllers
             public decimal MaximumAllowedWithdrawal { get; set; }
             public int WithdrawalNoticePeriod { get; set; }
             public bool IsRefundable { get; set; }
+            public bool IsFeeCollection { get; set; }
         }
 
         private async Task<OperationResult> ProcessCustomerTransactionAsync(CustomerTransactionModel transactionModel, TellerDTO selectedTellerDTO, CustomerAccountDTO customerAccountDTO, CustomerDTO selectedCustomer, TransactionProduct targetProduct)

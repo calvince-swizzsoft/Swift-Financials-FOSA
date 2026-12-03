@@ -31,9 +31,6 @@
     <WarningLevel>4</WarningLevel>
   </PropertyGroup>
   <ItemGroup>
-    <Reference Include="DistributedServices.Seedwork">
-      <HintPath>..\DistributedServices.Seedwork\bin\Debug\DistributedServices.Seedwork.dll</HintPath>
-    </Reference>
     <Reference Include="log4net, Version=1.2.10.0, Culture=neutral, PublicKeyToken=1b44e1d426115821, processorArchitecture=MSIL">
       <HintPath>..\packages\log4net.1.2.10\lib\2.0\log4net.dll</HintPath>
     </Reference>
@@ -58,6 +55,10 @@
     <Compile Include="PropertyValidation.cs" />
   </ItemGroup>
   <ItemGroup>
+    <ProjectReference Include="..\DistributedServices.Seedwork\DistributedServices.Seedwork.csproj">
+      <Project>{06D5C3A8-452B-4BAC-AC7A-E36B343AB7DB}</Project>
+      <Name>DistributedServices.Seedwork</Name>
+    </ProjectReference>
     <ProjectReference Include="..\Domain.Seedwork\Domain.Seedwork.csproj">
       <Project>{C477E3AE-850C-4681-B6C4-1A9928679CD4}</Project>
       <Name>Domain.Seedwork</Name>

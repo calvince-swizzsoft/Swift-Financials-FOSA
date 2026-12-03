@@ -46,4 +46,5 @@
   <Project Path="SwiftFinancials.WorkflowProcessorDispatcher/SwiftFinancials.WorkflowProcessorDispatcher.csproj" Id="7f796805-9a1b-4294-bea2-0c017408e8fa" />
   <Project Path="WebApplication1.ErrorHandling.Tests/WebApplication1.ErrorHandling.Tests.csproj" Id="65035b73-4b8e-4eba-9d45-6fe6a9967154" />
   <Project Path="WebApplication1/WebApplication1.csproj" Id="57d79552-8eae-457a-a51a-e9090b5816e5" />
+  <Project Path="SwiftFinancials.TransportApi/SwiftFinancials.TransportApi.csproj" Id="0f26c54d-90c8-4f1c-872c-6f8d7bf0f31f" />
 </Solution>

@@ -580,6 +580,7 @@ namespace Application.MainBoundedContext.RegistryModule.Services
 
                                             var persistedCustomer_Deceased = _customerRepository.Get(persisted.CustomerId, serviceHeader);
                                             persistedCustomer_Deceased.RecordStatus = (int)RecordStatus.Edited;
+                                            persistedCustomer_Deceased.ModifiedDate = DateTime.Now;
                                             persistedCustomer_Deceased.Remarks = persisted.Remarks;
                                             persistedCustomer_Deceased.Lock();
 
@@ -889,6 +890,7 @@ namespace Application.MainBoundedContext.RegistryModule.Services
 
                                             var persistedCustomer_Voluntary = _customerRepository.Get(persisted.CustomerId, serviceHeader);
                                             persistedCustomer_Voluntary.RecordStatus = (int)RecordStatus.Edited;
+                                            persistedCustomer_Voluntary.ModifiedDate = DateTime.Now;
                                             persistedCustomer_Voluntary.Remarks = persisted.Remarks;
                                             persistedCustomer_Voluntary.Lock();
 
@@ -1198,6 +1200,7 @@ namespace Application.MainBoundedContext.RegistryModule.Services
 
                                             var persistedCustomer_Retiree = _customerRepository.Get(persisted.CustomerId, serviceHeader);
                                             persistedCustomer_Retiree.RecordStatus = (int)RecordStatus.Edited;
+                                            persistedCustomer_Retiree.ModifiedDate = DateTime.Now;
                                             persistedCustomer_Retiree.Remarks = persisted.Remarks;
                                             persistedCustomer_Retiree.Lock();
 

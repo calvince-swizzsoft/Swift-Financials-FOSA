@@ -85,13 +85,19 @@ namespace Domain.MainBoundedContext.RegistryModule.Aggregates.CustomerAgg
         public void Lock()
         {
             if (!IsLocked)
+            {
                 this.IsLocked = true;
+                ModifiedDate = DateTime.Now;
+            }
         }
 
         public void UnLock()
         {
             if (IsLocked)
+            {
                 this.IsLocked = false;
+                ModifiedDate = DateTime.Now;
+            }
         }
 
         public void LockGuaranteeing()
