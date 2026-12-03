@@ -1,6 +1,7 @@
 namespace Infrastructure.Data.MainBoundedContext.Migrations
 {
     using System;
+    using System.Configuration;
     using System.Data.Entity;
     using System.Data.Entity.Migrations;
     using System.Linq;
@@ -10,10 +11,12 @@ namespace Infrastructure.Data.MainBoundedContext.Migrations
         public Configuration()
         {
             AutomaticMigrationsEnabled = true;
-            // Shared databases may be opened by an older application build.
-            // Never let its smaller model silently drop newer tables and data.
-            // Additive automatic migrations remain enabled.
-            AutomaticMigrationDataLossAllowed = false;
+            // Allow a reviewed migration on the configured installation while
+            // keeping data-loss protection enabled by default.
+            AutomaticMigrationDataLossAllowed = string.Equals(
+                ConfigurationManager.AppSettings["EF6:AllowAutomaticMigrationDataLoss"],
+                "true",
+                StringComparison.OrdinalIgnoreCase);
             CommandTimeout = 3600;
             CodeGenerator = new NonClusteredPrimaryKeyCSharpMigrationCodeGenerator();
             SetSqlGenerator("System.Data.SqlClient", new NonClusteredPrimaryKeySqlMigrationSqlGenerator());
