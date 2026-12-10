@@ -73,6 +73,24 @@ project targets `.NET Framework 4.7.2`.
    & "C:\Program Files\Microsoft Visual Studio\18\Community\MSBuild\Current\Bin\MSBuild.exe" "<Project>\<Project>.csproj" /p:Configuration=Debug /nologo /v:minimal /t:Build
    ```
 
+### Database migration and setup scripts
+
+EF6 automatic migrations keep data-loss protection enabled by default. For a
+reviewed migration that requires data loss, explicitly set
+`EF6:AllowAutomaticMigrationDataLoss` to `true` in the configuration file of
+the process running the migration; leave it unset or `false` otherwise.
+
+Run the following scripts against the SwiftFinancials application database in
+SQL Server Management Studio when their setup is needed:
+
+- [`scripts/Install-CustomerAccountBalanceProcedures.sql`](scripts/Install-CustomerAccountBalanceProcedures.sql)
+  creates the account-balance stored procedures used by Web API account
+  lookups, while preserving procedures that already exist.
+- [`scripts/Repair-LegacyNavigationCodes.sql`](scripts/Repair-LegacyNavigationCodes.sql)
+  repairs navigation codes in catalogues seeded with the legacy Control
+  module codes. Review the catalogue before running it; the script aborts if
+  duplicate navigation codes remain.
+
 Because this is an old-style `.csproj` layout, every new `.cs` file needs an
 explicit `<Compile Include="...">` entry added manually — the compiler will
 not pick up new files automatically.
